@@ -11,6 +11,10 @@ TILE_WIDTH_PRE_2025 = "161px"
 TILE_WIDTH_SINCE_2025 = "203px"
 
 
+def get_max_days_for_year(year: int) -> int:
+    return 12 if year >= 2025 else 25
+
+
 @dataclass
 class Config:
     aoc_dir: Union[str, Path] = field(

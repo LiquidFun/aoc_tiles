@@ -8,7 +8,12 @@ from typing import Dict, List, Optional
 from loguru import logger
 
 from aoc_tiles.colors import extension_to_colors, extension_to_programming_language
-from aoc_tiles.config import Config, TILE_WIDTH_SINCE_2025, TILE_WIDTH_PRE_2025
+from aoc_tiles.config import (
+    Config,
+    TILE_WIDTH_PRE_2025,
+    TILE_WIDTH_SINCE_2025,
+    get_max_days_for_year,
+)
 from aoc_tiles.drawer import TileDrawer
 from aoc_tiles.html import HTML
 from aoc_tiles.leaderboard import DayScores, request_leaderboard
@@ -69,7 +74,7 @@ class TileMaker:
 
             day_to_stars = {}
 
-            for day in range(1, 26):
+            for day in range(1, get_max_days_for_year(year) + 1):
                 stars = self._get_stars(
                     day_to_scores.get(day), day_to_solution.get(day)
                 )
@@ -141,7 +146,11 @@ class TileMaker:
             (day for day, stars in year_data.day_to_stars.items() if stars > 0),
             default=0,
         )
-        max_day = 25 if self.config.create_all_days else max_solved_day
+        max_day = (
+            get_max_days_for_year(year)
+            if self.config.create_all_days
+            else max_solved_day
+        )
         self.fill_empty_days_in_dict(day_to_solutions, max_day)
 
         # completed_solutions = dict()
@@ -220,10 +229,10 @@ class TileMaker:
     @staticmethod
     def _get_total_possible_stars_for_date(utc_date: datetime.datetime):
         total = 0
-        for year in range(2015, utc_date.year + 2):
-            for day in range(1, 26):
+        for year in range(2015, utc_date.year + 1):
+            for day in range(1, get_max_days_for_year(year) + 1):
                 unlock_time = datetime.datetime(
-                    year, 12, day, 0, 0, 0, 0, tzinfo=datetime.timezone.utc
+                    year, 12, day, 5, 0, 0, 0, tzinfo=datetime.timezone.utc
                 )
                 if utc_date >= unlock_time:
                     total += 2
