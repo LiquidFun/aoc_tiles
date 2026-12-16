@@ -1,7 +1,6 @@
-import itertools
 import re
 import time
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Union, Dict
@@ -9,7 +8,7 @@ from typing import Union, Dict
 from loguru import logger
 import requests
 
-from aoc_tiles.config import Config
+from aoc_tiles.config import Config, get_max_days_for_year
 
 # URL for the personal leaderboard (same for everyone)
 PERSONAL_LEADERBOARD_URL = "https://adventofcode.com/{year}/leaderboard/self"
@@ -36,7 +35,9 @@ def _parse_leaderboard(leaderboard_path: Path) -> Dict[int, DayScores]:
         if no_stars in html:
             return {}
         matches = re.findall(rf"{start}(.*?){end}", html, re.DOTALL | re.MULTILINE)
-        assert len(matches) == 1, f"Found {'no' if len(matches) == 0 else 'more than one'} leaderboard?!"
+        assert len(matches) == 1, (
+            f"Found {'no' if len(matches) == 0 else 'more than one'} leaderboard?!"
+        )
         table_rows = matches[0].strip().split("\n")
         day_to_scores = {}
         for line in table_rows:
@@ -48,7 +49,9 @@ def _parse_leaderboard(leaderboard_path: Path) -> Dict[int, DayScores]:
                 scores = [scores[0], None, None, scores[1], None, None]
             # replace "-" with None to be able to handle the data later, like if no score existed for the day
             scores = [s if s != "-" else None for s in scores]
-            assert len(scores) in (3, 6), f"Number scores for {day=} ({scores}) are not 3 or 6."
+            assert len(scores) in (3, 6), (
+                f"Number scores for {day=} ({scores}) are not 3 or 6."
+            )
             day_to_scores[int(day)] = DayScores(*scores)
         return day_to_scores
 
@@ -63,26 +66,37 @@ def request_leaderboard(year: int, config: Config) -> Dict[int, DayScores]:
     leaderboard_path = config.cache_dir / f"leaderboard{year}.html"
 
     if not _is_year_already_unlocked(year):
-        print(f"Advent of Code {year} has not unlocked yet, skipping leaderboard retrieval.")
+        print(
+            f"Advent of Code {year} has not unlocked yet, skipping leaderboard retrieval."
+        )
         return {}
 
     if leaderboard_path.exists():
         leaderboard = _parse_leaderboard(leaderboard_path)
         less_than_30mins = time.time() - leaderboard_path.lstat().st_mtime < 60 * 30
         if less_than_30mins:
-            print(f"Leaderboard for {year} is younger than 30 minutes, skipping download in order to avoid DDOS.")
+            print(
+                f"Leaderboard for {year} is younger than 30 minutes, skipping download in order to avoid DDOS."
+            )
             return leaderboard
-        has_no_none_values = all(itertools.chain(map(fields, leaderboard.values())))
-        if has_no_none_values and len(leaderboard) == 25:
+        is_complete = len(leaderboard) == get_max_days_for_year(year) and all(
+            scores.time1 is not None and scores.time2 is not None
+            for scores in leaderboard.values()
+        )
+        if is_complete:
             print(f"Leaderboard for {year} is complete, no need to download.")
             return leaderboard
 
     with open(config.session_cookie_path) as cookie_file:
         session_cookie = cookie_file.read().strip()
-        assert len(session_cookie) == 128, "Session cookie is not 128 characters long, make sure to remove the prefix!"
+        assert len(session_cookie) == 128, (
+            "Session cookie is not 128 characters long, make sure to remove the prefix!"
+        )
         data = requests.get(
             PERSONAL_LEADERBOARD_URL.format(year=year),
-            headers={"User-Agent": "https://github.com/LiquidFun/aoc_tiles by Brutenis Gliwa"},
+            headers={
+                "User-Agent": "https://github.com/LiquidFun/aoc_tiles by Brutenis Gliwa"
+            },
             cookies={"session": session_cookie},
         ).text
         leaderboard_path.parent.mkdir(exist_ok=True, parents=True)
